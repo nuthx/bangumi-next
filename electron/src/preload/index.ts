@@ -1,12 +1,64 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type {
+  AnalysisProgressEvent,
+  AnimeItem,
+  AppConfig,
+  PingResult,
+  RenameResult,
+  SaveConfigResult
+} from '../shared/types'
 
-// Custom APIs for renderer
-const api = {}
+const api = {
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
 
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
+  getVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
+  checkUpdate: (): Promise<boolean> => ipcRenderer.invoke('app:check-update'),
+  openExternal: (url: string): Promise<void> => ipcRenderer.invoke('app:open-external', url),
+  openFolder: (folderPath: string): Promise<void> =>
+    ipcRenderer.invoke('app:open-folder', folderPath),
+  pingServices: (): Promise<PingResult> => ipcRenderer.invoke('app:ping'),
+
+  getConfig: (): Promise<AppConfig> => ipcRenderer.invoke('config:get'),
+  saveConfig: (
+    renameFormat: string,
+    dateFormat: string,
+    animeList: AnimeItem[]
+  ): Promise<SaveConfigResult> =>
+    ipcRenderer.invoke('config:save', renameFormat, dateFormat, animeList),
+
+  addFolders: (
+    animeId: number,
+    animeList: AnimeItem[],
+    filePaths: string[]
+  ): Promise<{ animeId: number; animeList: AnimeItem[] }> =>
+    ipcRenderer.invoke('anime:add-folders', animeId, animeList, filePaths),
+
+  analyzeAll: (animeList: AnimeItem[]): Promise<AnimeItem[]> =>
+    ipcRenderer.invoke('anime:analyze-all', animeList),
+
+  analyzeById: (anime: AnimeItem, bangumiId: string): Promise<AnimeItem> =>
+    ipcRenderer.invoke('anime:analyze-by-id', anime, bangumiId),
+
+  renameAll: (animeList: AnimeItem[]): Promise<RenameResult> =>
+    ipcRenderer.invoke('anime:rename', animeList),
+
+  onAnalysisProgress: (callback: (event: AnalysisProgressEvent) => void): (() => void) => {
+    const listener = (
+      _ipcEvent: Electron.IpcRendererEvent,
+      payload: AnalysisProgressEvent
+    ): void => {
+      callback(payload)
+    }
+    ipcRenderer.on('anime:analysis-progress', listener)
+    return () => {
+      ipcRenderer.removeListener('anime:analysis-progress', listener)
+    }
+  }
+}
+
+export type BangumiRenamerAPI = typeof api
+
 if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI)
