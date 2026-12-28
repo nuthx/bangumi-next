@@ -13,7 +13,7 @@ func (a *app) view(c *ui.Context) {
 	if c.Vibrancy() {
 		c.Root().Background(ui.Transparent)
 		if runtime.GOOS == "darwin" {
-			bg = p.BackgroundDark.Alpha(0.8)
+			bg = p.BackgroundDark.Alpha(0.5)
 		} else {
 			bg = ui.Transparent
 		}

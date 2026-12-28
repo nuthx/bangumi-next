@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -49,7 +50,7 @@ func Run() {
 			MinWidth:      1000,
 			MinHeight:     640,
 			TitleBarStyle: mygo.TitleBarHidden,
-			Vibrancy:      mygo.VibrancyMica,
+			Vibrancy:      windowVibrancy(),
 			StateKey:      "main",
 			Content:       ui.View(a.view),
 		})
@@ -58,5 +59,16 @@ func Run() {
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func windowVibrancy() mygo.Vibrancy {
+	switch runtime.GOOS {
+	case "darwin":
+		return mygo.VibrancyGlass
+	case "windows":
+		return mygo.VibrancyMica
+	default:
+		return mygo.VibrancyNone
 	}
 }

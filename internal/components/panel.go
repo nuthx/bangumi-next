@@ -17,8 +17,12 @@ func PageGroup(c *ui.Context) ui.Element {
 // so the block sits flush against the window's bottom edge.
 func PageBlock(c *ui.Context, last bool) ui.Element {
 	p := Palette(c)
+	bg := p.Background
+	if c.Vibrancy() {
+		bg = p.Background.Alpha(0.7)
+	}
 	el := ui.Column(c).
-		Background(p.Background.Alpha(0.7)).
+		Background(bg).
 		BorderColor(p.Border).
 		AlignItems(ui.Stretch).
 		Clip()

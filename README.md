@@ -52,6 +52,18 @@
 
 设置和海报保存在系统用户配置目录下的 `BangumiNext/config.toml` 和 `BangumiNext/posters/`。
 
+## 窗口材质
+
+应用会根据当前操作系统自动选择原生窗口材质，不支持时回退为纯色背景：
+
+| 系统 | 窗口材质 | 说明 |
+| --- | --- | --- |
+| macOS 26 及以上 | Liquid Glass | 使用系统原生液态玻璃材质 |
+| macOS 26 以下 | 磨砂玻璃 | 自动降级为磨砂材质 |
+| Windows 11 22H2 及以上 | Mica（云母） | 使用系统原生云母材质 |
+| Windows 11 21H2 / Windows 10 | 纯色背景 | 低于 Build 22621 时自动回退为纯色背景 |
+| Linux | 纯色背景 | 不支持系统材质或系统降低透明度时回退为纯色背景 |
+
 ## 开发与打包
 
 安装 Go 和 [just](https://just.systems/)。`go.mod` 指定 Go 工具链和 MyGo CLI 版本，首次运行需要下载依赖。应用名称、版本、图标和输出目录由 `mygo.json` 管理。
