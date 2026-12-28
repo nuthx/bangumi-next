@@ -3,95 +3,62 @@ name: Build
 on:
   workflow_dispatch:
   push:
-    tags:
-      - '*'
+    tags: ['*']
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Build App
-    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ windows-latest, macos-latest, macos-13, ubuntu-latest ]
-
+        include:
+          - { os: macos-latest, platform: darwin/universal, name: macOS }
+          - { os: ubuntu-latest, platform: windows/amd64, name: Windows }
+          - { os: ubuntu-latest, platform: linux/amd64, name: Linux }
+    runs-on: ${{ matrix.os }}
     steps:
-    - name: Check out
-      uses: actions/checkout@v4
-
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: "3.11"
-
-    - name: Install dependencies
-      run: |
-        pip install -r requirements.txt
-        pip install pyinstaller
-
-    - name: Build
-      if: matrix.os == 'windows-latest' || matrix.os == 'ubuntu-latest'
-      run: pyinstaller build.spec
-
-    - name: Build (macOS)
-      if: matrix.os == 'macos-latest' || matrix.os == 'macos-13'
-      run: pyinstaller build-mac.spec
-
-    - name: Zip (Windows)
-      if: matrix.os == 'windows-latest'
-      run: |
-        cd dist
-        7z a -r BangumiRenamer_windows.zip *
-
-    - name: Zip (macOS-arm)
-      if: matrix.os == 'macos-latest'
-      run: |
-        cd dist
-        zip -9 -r BangumiRenamer_mac_arm.zip ./BangumiRenamer.app
-
-    - name: Zip (macOS-x86)
-      if: matrix.os == 'macos-13'
-      run: |
-        cd dist
-        zip -9 -r BangumiRenamer_mac_x86.zip ./BangumiRenamer.app
-
-    - name: Zip (Linux)
-      if: matrix.os == 'ubuntu-latest'
-      run: |
-        cd dist
-        zip -9 -r BangumiRenamer_linux.zip ./*       
-
-    - name: Upload
-      uses: actions/upload-artifact@v4
-      with:
-        path: dist/*.zip
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: extractions/setup-just@v3
+      - run: just check
+      - name: Install NSIS for the Windows installer
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Package
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            just build -platform "${{ matrix.platform }}" -version "$GITHUB_REF_NAME"
+          else
+            just build -platform "${{ matrix.platform }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            dist/*/*.dmg
+            dist/*/*-setup-*.exe
+            dist/*/*.deb
+            dist/*/*.rpm
+            dist/*/*.tar.gz
 
   release:
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Download
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: asset
-
-      - name: Dist
-        run: |
-          mkdir dist
-          cp -r asset/artifact/* dist
-          cd dist && ls
-
-      - name: Release
-        uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: packages
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: tag
           draft: true
-          files: dist/*
-          name: 🎉
-          body: |
-            ## 新增
-            - 新增内容
-            
-            ## 优化
-            - 优化内容
+          generate_release_notes: true
+          files: packages/**/*

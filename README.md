@@ -1,92 +1,72 @@
 <p align="center">
-    <img src="image/logo.png" width=55%/ alt="">
+    <img src="images/logo.png" width=55%/ alt="">
     <br>
     <div align="center">
         <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-F09199" alt="Platform">
-        <img src="https://img.shields.io/github/downloads/nuthx/bangumi-renamer/total?color=F09199" alt="Downloads">
-        <img src="https://img.shields.io/github/license/nuthx/bangumi-renamer?color=F09199" alt="License">
+        <img src="https://img.shields.io/github/downloads/nuthx/bangumi-next/total?color=F09199" alt="Downloads">
+        <img src="https://img.shields.io/github/license/nuthx/bangumi-next?color=F09199" alt="License">
     </div>
 </p>
 
+# BangumiNext
 
-
-## 介绍
-
-基于 AniList 与 Bangumi 的略微先进的自动化命名工具，用来重命名网络下载的番剧文件夹
-
-仅需批量拖入文件夹，BangumiRenamer 会自动分析该动画的中日文名，支持自定义命名格式，免去手动整理费神又费力
+用 Go 和 MyGo Native UI 构建的番剧文件夹批量重命名工具。支持自动识别、关联动画更正和自定义命名模板。
 
 <p align="center">
-    <img src="image/screenshot.png" alt="SubtitleRenamer">
+    <img src="images/screenshot.png" alt="BangumiNext">
 </p>
 
-## 特色
-
-- 一键识别动画名称
-- 支持多种命名格式
-- 根据 ID 展示个人收藏状态
-- 现代化的 UI 界面
-
-
-## 示例
-
-命名格式：
-
-```
-{init_name}/[{typecode}] [{release}] {jp_name}
-```
-
-拖入文件：
-
-```
-[Moozzi2] Kyokou Suiri S2 [ x265-10Bit Ver. ] - TV + SP
-[VCB-Studio] Kage no Jitsuryokusha ni Naritakute! [Ma10p_1080p]
-```
-
-命名结果：
-
-```
-虚构推理/[01] [230108] 虚構推理 Season2
-想要成为影之实力者！/[01] [221005] 陰の実力者になりたくて！
-```
-
-## 使用指南
+## 使用
 
 #### 自动修改
 
 <p align="center">
-    <img src="image/01.gif" width=88% alt="Auto rename">
+    <img src="images/01.gif" width="88%" alt="Auto rename">
 </p>
 
-1. 拖入动画文件夹，点击 `开始分析` ，大多数动画均可返回正确的结果
-2. 若季度识别错误，可在右下角右键选择正确的季度，点击 `更正为此动画` 
-3. 若首季识别错误，可在列表中右键该动画，点击 `修改首季动画名` 
-4. 若动画识别错误，可通过修改文件夹名称，或指定 Bangumi ID 的方式手动修改
-5. 若有想排除的文件夹，右键选中该动画后，点击 `删除此动画 `
-6. 确保重命名结果无误后，点击 `重命名` 开始。命名完成后，操作不可撤销
+1. 拖入动画文件夹，或点击「选择文件夹」批量添加。
+2. 点击「开始分析」。应用会将提取的番名发给 AniList，用日文名查询 Bangumi，再通过 Bangumi Link 查找关联动画。
+3. 选中一行查看命名结果。识别有误时，可以右键选择关联动画更正，也可以右键删除不需要的文件夹。
+4. 点击「重命名」核对完整路径。确认后才会移动文件夹，批量操作中途失败时，已完成的移动不会自动撤销。
 
 #### 手动修改
 
 <p align="center">
-    <img src="image/02.gif" width=88% alt="Manual rename">
+    <img src="images/02.gif" width="88%" alt="Manual rename">
 </p>
 
-1. 拖入动画文件夹，并选中要识别的动画
-2. 在 ID 输入框中写入动画的 Bangumi ID，点击右侧确认修改
-3. 确保重命名结果无误后，点击 `重命名` 开始。命名完成后，操作不可撤销
+1. 拖入动画文件夹，并选中需要识别的动画。
+2. 在详情区输入框中填入对应的 Bangumi ID，点击「更正」即可手动识别。
+3. 确认重命名结果无误后，点击「重命名」完成操作。
 
-#### 命名变量
+## 命名模板
 
-- `{jp_name}`：日文原名
-- `{cn_name}`：中文译名
-- `{init_name}`：第一季度的中文译名
-- `{romaji_name}`：罗马名
-- `{types}`：动画类型（TV、剧场版、OVA、OAD）
-- `{typecode}`：动画类型代码（01：TV、02：剧场版、03：OVA与OAD）
-- `{release}`：放送日期
-- `{bepisodes}`：章节数量
-- `{score}`：Bangumi 评分
-- `{b_id}`：Bangumi ID
+默认模板为 `{fs_name_cn}/[{typecode}] [{release}] {name_jp}`，日期格式为 `YYMMDD`。例如 `[Moozzi2] Kyokou Suiri S2` 可生成 `虚构推理/[01] [230108] 虚構推理 Season2`。
+
+| 变量 | 含义 |
+| --- | --- |
+| `{name_cn}`、`{name_jp}`、`{fs_name_cn}` | 中文名、日文名、首季中文名 |
+| `{bangumi_id}`、`{episodes}`、`{score}` | 条目 ID、集数、评分 |
+| `{type}`、`{typecode}` | 类型及代码，TV 为 01，剧场版为 02，OVA 和 OAD 为 03 |
+| `{release}`、`{release_end}`、`{release_week}` | 首播日期、完结日期、放送星期 |
+
+设置和海报保存在系统用户配置目录下的 `BangumiNext/config.toml` 和 `BangumiNext/posters/`。
+
+## 开发与打包
+
+安装 Go 和 [just](https://just.systems/)。`go.mod` 指定 Go 工具链和 MyGo CLI 版本，首次运行需要下载依赖。应用名称、版本、图标和输出目录由 `mygo.json` 管理。
+
+| 命令 | 用途 |
+| --- | --- |
+| `just` | 列出命令 |
+| `just dev` | 启动开发窗口并监听源码变化 |
+| `just test` | 运行测试 |
+| `just check` | 运行测试和 go vet |
+| `just build` | 打包当前平台，产物写入 dist/ |
+| `just build -skip-dmg` | 在 macOS 上仅生成应用包 |
+| `just build -platform windows/amd64,linux/amd64` | 交叉构建 Windows 和 Linux 版本 |
+
+打包 macOS 应用需要在 macOS 上运行。手动触发 GitHub Actions 可生成各平台构建产物，推送版本标签还会创建草稿发布。
 
 ## 反馈
 
