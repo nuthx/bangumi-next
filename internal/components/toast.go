@@ -30,12 +30,21 @@ func ToastViewport(c *ui.Context) {
 				Transition(toastTransition)
 			tb.Root.Children(func() {
 				switch t.Type {
+				case "loading":
+					ui.Spinner(c).Size(16, 16)
+				case "warning":
+					ui.Icon(c, IconWarning).Size(16, 16).TextColor(ui.Hex("#d99118"))
 				case "error":
 					ui.Icon(c, IconWarning).Size(16, 16).TextColor(p.Error)
 				case "success":
 					ui.Icon(c, IconCheck).Size(16, 16).TextColor(p.Accent)
 				}
-				ui.Text(c, t.Title).FontSize(13).TextColor(p.Primary).SingleLine()
+				ui.Column(c).Gap(3).MaxWidth(480).Children(func() {
+					ui.Text(c, t.Title).FontSize(13).TextColor(p.Primary).SingleLine()
+					if t.Description != "" {
+						ui.Text(c, t.Description).FontSize(12).TextColor(p.Secondary)
+					}
+				})
 			})
 		}
 	})

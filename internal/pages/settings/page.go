@@ -2,7 +2,6 @@ package settings
 
 import (
 	"log"
-	"os"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -13,12 +12,13 @@ import (
 )
 
 type Page struct {
-	Window               *mygo.Window
-	config               *config.Settings
-	draft                config.Settings
-	path, cache, message string
-	tab                  int
-	logo                 *ui.Bitmap
+	SetVibrancy   func(bool)
+	Window        *mygo.Window
+	config        *config.Settings
+	draft         config.Settings
+	path, message string
+	tab           int
+	logo          *ui.Bitmap
 
 	manager           *bangumi.ModelManager
 	onReload          func()
@@ -28,7 +28,7 @@ type Page struct {
 	modelMessage      string
 }
 
-func New(cfg *config.Settings, path, cache string, manager *bangumi.ModelManager, onReload func()) *Page {
+func New(cfg *config.Settings, path string, manager *bangumi.ModelManager, onReload func()) *Page {
 	logo, err := ui.DecodeBitmap(assets.Icon)
 	if err != nil {
 		log.Fatal(err)
@@ -37,7 +37,6 @@ func New(cfg *config.Settings, path, cache string, manager *bangumi.ModelManager
 		config:   cfg,
 		draft:    *cfg,
 		path:     path,
-		cache:    cache,
 		logo:     logo,
 		manager:  manager,
 		onReload: onReload,
@@ -70,22 +69,33 @@ var (
 	}
 )
 
-func (a *Page) save() error {
+func (a *Page) saveAnime() error {
 	if _, err := a.draft.Anime.Name(sample); err != nil {
 		return err
 	}
-	if err := config.Save(a.path, a.draft); err != nil {
+	cfg := *a.config
+	cfg.Anime = a.draft.Anime
+	return a.save(cfg)
+}
+
+func (a *Page) save(cfg config.Settings) error {
+	if err := config.Save(a.path, cfg); err != nil {
 		return err
 	}
-	*a.config = a.draft
-	mygo.Theme.SetSource(a.config.General.Theme)
+	if cfg.General.Theme != a.config.General.Theme {
+		mygo.Theme.SetSource(cfg.General.Theme)
+	}
+	if cfg.General.WindowVibrancy != a.config.General.WindowVibrancy {
+		a.SetVibrancy(cfg.General.WindowVibrancy)
+	}
+	*a.config = cfg
 	return nil
 }
 
 func (a *Page) View(c *ui.Context) {
 	p := components.Palette(c)
 	components.PageBlock(c, true).Grow(1).MinHeight(0).Children(func() {
-		components.SettingsNav(c, &a.tab, "动画命名", "模型", "通用", "关于")
+		components.SettingsNav(c, &a.tab, "动画命名", "模型", "通用", "开发者选项", "关于")
 		components.SettingsContent(c, func() {
 			switch a.tab {
 			case 0:
@@ -95,10 +105,12 @@ func (a *Page) View(c *ui.Context) {
 			case 2:
 				a.viewGeneral(c)
 			case 3:
+				a.viewDeveloper(c)
+			case 4:
 				a.viewAbout(c)
 			}
 		})
-		if a.tab == 0 || a.tab == 2 {
+		if a.tab == 0 {
 			ui.Row(c).
 				Padding(14, 24).
 				Gap(10).
@@ -109,11 +121,11 @@ func (a *Page) View(c *ui.Context) {
 				Children(func() {
 					components.Caption(c, a.message).Grow(1)
 					components.Button(c, "恢复默认").OnClick(func() {
-						a.draft = config.Default
+						a.draft.Anime = config.Default.Anime
 						a.message = "已恢复默认设置，点击保存生效"
 					})
 					components.PrimaryButton(c, "保存设置").OnClick(func() {
-						if err := a.save(); err != nil {
+						if err := a.saveAnime(); err != nil {
 							a.report(err)
 							c.AddToast(ui.Toast{Title: err.Error(), Type: "error"})
 							return
@@ -163,33 +175,6 @@ func (a *Page) viewAnime(c *ui.Context) {
 	}
 	components.SettingsCard(c, func() {
 		components.SettingsItem(c, "命名预览", preview, components.IconEye, false, nil)
-	})
-}
-
-func (a *Page) viewGeneral(c *ui.Context) {
-	components.SettingsTitle(c, "个性化", true)
-
-	components.SettingsCard(c, func() {
-		components.SettingsItem(c, "主题模式", "选择界面的显示风格", components.IconSun, false, func() {
-			if components.Select(c.Key("theme"), &a.draft.General.Theme, themeOptions, 192).Changed() {
-				if err := a.save(); err != nil {
-					a.report(err)
-				} else {
-					a.message = ""
-				}
-			}
-		})
-	})
-
-	components.SettingsTitle(c, "缓存", false)
-
-	components.SettingsCard(c, func() {
-		components.SettingsItem(c, "缓存目录", a.cache, components.IconFolder, false, func() {
-			components.Button(c, "打开目录").OnClick(func() {
-				_ = os.MkdirAll(a.cache, 0755)
-				a.report(mygo.Shell.OpenPath(a.cache))
-			})
-		})
 	})
 }
 

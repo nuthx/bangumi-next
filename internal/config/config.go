@@ -10,7 +10,9 @@ import (
 )
 
 type General struct {
-	Theme mygo.ThemeSource `toml:"theme"`
+	Theme          mygo.ThemeSource `toml:"theme"`
+	WindowVibrancy bool             `toml:"window_vibrancy"`
+	RememberWindow bool             `toml:"remember_window"`
 }
 
 type Settings struct {
@@ -18,7 +20,7 @@ type Settings struct {
 	Anime   rename.Format `toml:"anime"`
 }
 
-var Default = Settings{General: General{Theme: mygo.ThemeSystem}, Anime: rename.Default}
+var Default = Settings{General: General{Theme: mygo.ThemeSystem, WindowVibrancy: true, RememberWindow: true}, Anime: rename.Default}
 
 func Load(path string) (Settings, error) {
 	data, err := os.ReadFile(path)
