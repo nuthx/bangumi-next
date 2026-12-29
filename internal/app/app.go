@@ -24,11 +24,14 @@ type app struct {
 func newApp(dir string) *app {
 	path := filepath.Join(dir, "config.toml")
 	cfg, err := config.Load(path)
-	client := bangumi.NewClient(filepath.Join(dir, "posters"))
+	modelsDir := filepath.Join(dir, "models")
+	box := bangumi.NewStoreBox(modelsDir)
+	manager := bangumi.NewModelManager(modelsDir)
+	client := bangumi.NewClient(filepath.Join(dir, "posters"), box)
 	a := &app{
 		config:   &cfg,
 		anime:    anime.New(client, &cfg.Anime),
-		settings: settings.New(&cfg, path, client.Cache),
+		settings: settings.New(&cfg, path, dir, manager, box.Reload),
 	}
 	a.anime.Report(err)
 	return a
@@ -55,6 +58,7 @@ func Run() {
 			Content:       ui.View(a.view),
 		})
 		a.anime.Window = win
+		a.settings.Window = win
 		win.OnFileDrop(func(e *mygo.FileDropEvent) { a.drop(e.Paths); win.Invalidate() })
 	})
 	if err := mygo.App.Run(); err != nil {

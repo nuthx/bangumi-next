@@ -1,7 +1,6 @@
 package config
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 
@@ -24,7 +23,7 @@ var Default = Settings{General: General{Theme: mygo.ThemeSystem}, Anime: rename.
 func Load(path string) (Settings, error) {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return loadLegacy(filepath.Join(filepath.Dir(path), "native.json"))
+		return Default, nil
 	}
 	if err != nil {
 		return Default, err
@@ -34,25 +33,6 @@ func Load(path string) (Settings, error) {
 		return Default, err
 	}
 	return cfg, nil
-}
-
-// Read pre-TOML settings until the user saves config.toml.
-func loadLegacy(path string) (Settings, error) {
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return Default, nil
-	}
-	if err != nil {
-		return Default, err
-	}
-	old := struct {
-		rename.Format
-		Theme mygo.ThemeSource
-	}{Default.Anime, Default.General.Theme}
-	if err := json.Unmarshal(data, &old); err != nil {
-		return Default, err
-	}
-	return Settings{General: General{Theme: old.Theme}, Anime: old.Format}, nil
 }
 
 func Save(path string, cfg Settings) error {

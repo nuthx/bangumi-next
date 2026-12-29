@@ -32,7 +32,15 @@ func (a *Page) Add(paths []string) {
 		if slices.ContainsFunc(a.items, func(it *item) bool { return it.path == p }) {
 			continue
 		}
-		it := &item{path: p}
+		res := a.client.RecognizeFolder(filepath.Base(p))
+		it := &item{
+			path:       p,
+			query:      res.Title,
+			prefix:     res.Prefix,
+			suffix:     res.Suffix,
+			lang:       res.Lang,
+			cjkQueries: res.CJKQueries,
+		}
 		a.items = append(a.items, it)
 		if a.selected == nil {
 			a.selectItem(it)

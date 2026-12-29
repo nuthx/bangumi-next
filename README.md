@@ -39,6 +39,31 @@
 2. 在详情区输入框中填入对应的 Bangumi ID，点击「更正」即可手动识别。
 3. 确认重命名结果无误后，点击「重命名」完成操作。
 
+## 识别流程
+
+```mermaid
+flowchart TD
+    A["拖入 / 选择动画文件夹"] --> B["AniTitle 识别动画名并标记语言 (latin / chinese / japanese)"]
+    B --> C["填入表格「动画名」列 (支持右键手动修改名称与语言)"]
+    C --> D["点击「开始分析」"]
+    D --> E{"语言类型"}
+
+    E -- "latin" --> F["请求 AniList 搜索，获取候选列表与 anilist_id"]
+    F --> G["本地 ID 映射 (优先 bangumi-ext-linker，其次 bangumi-data)"]
+
+    E -- "chinese / japanese" --> H["同时检索本地 bangumi-ext-linker 与 bangumi-data"]
+    H --> I["打分、置信度过滤、按 bangumi_id 去重并排序"]
+
+    G --> J{"是否存在有效候选?"}
+    I --> J
+    J -- "否" --> K["标记分析失败 (可右键改名或手动输入 Bangumi ID)"]
+    J -- "是" --> L["默认取第 1 项作为最终 bangumi_id (其余候选支持右键切换)"]
+
+    L --> M["请求 Bangumi API 获取条目详情与海报"]
+    M --> N["查询本地 bangumi-link 获取关联动画与首季动画名"]
+    N --> O["生成重命名预览"]
+```
+
 ## 命名模板
 
 默认模板为 `{fs_name_cn}/[{typecode}] [{release}] {name_jp}`，日期格式为 `YYMMDD`。例如 `[Moozzi2] Kyokou Suiri S2` 可生成 `虚构推理/[01] [230108] 虚構推理 Season2`。
@@ -50,7 +75,9 @@
 | `{type}`、`{typecode}` | 类型及代码，TV 为 01，剧场版为 02，OVA 和 OAD 为 03 |
 | `{release}`、`{release_end}`、`{release_week}` | 首播日期、完结日期、放送星期 |
 
-设置和海报保存在系统用户配置目录下的 `BangumiNext/config.toml` 和 `BangumiNext/posters/`。
+设置、海报缓存和在线下载的模型数据保存在系统用户配置目录下的 `BangumiNext/`。
+
+开始分析前须下载 `AniTitle`、`BangumiExtLinker`、`bangumi-data` 和 `Bangumi Link` 四项数据。
 
 ## 窗口材质
 
@@ -79,10 +106,6 @@
 | `just build -skip-dmg` | 在 macOS 上仅生成应用包 |
 | `just build -platform windows/amd64,linux/amd64` | 交叉构建 Windows 和 Linux 版本 |
 
-界面图标由 [mygoicons](https://github.com/Cyenoch/mygoicons) 生成，工具版本由 `go.mod` 管理。新增图标时，从 [Iconify 的 Fluent 数据](https://github.com/iconify/icon-sets/blob/master/json/fluent.json) 复制所需的完整图标条目到 `internal/fluent/icons.json` 的 `icons` 对象，运行 `just icons`，再在 `internal/components/icons.go` 中引用生成的函数。源数据和生成的 `icons_gen.go` 一起提交。
-
-打包 macOS 应用需要在 macOS 上运行。手动触发 GitHub Actions 可生成各平台构建产物，推送版本标签还会创建草稿发布。
-
 ## 反馈
 
 如需要更多功能支持，请在 Issues 中提出，酌情添加
@@ -91,13 +114,17 @@
 
 ## 致谢
 
-[[AniList APIv2]](https://anilist.github.io/ApiV2-GraphQL-Docs/) 官方接口，用于获得第一搜索结果
+[[AniList APIv2]](https://anilist.gitbook.io/anilist-apiv2-docs) 官方接口，用于检索英文/罗马音动画候选列表
 
-[[Bangumi API]](https://github.com/bangumi/api) 官方接口，用于获取核心数据
+[[Bangumi API]](https://github.com/bangumi/api) 官方接口，用于获取条目详情与海报
 
-[[Bangumi Link]](https://github.com/ekibot/bangumi-link) 用于获取条目关联数据
+[[AniTitle]](https://github.com/nuthx/ani-title) 提供动画发布名标题切分与语言识别 CRF 模型
 
-[[ChatGPT]](https://chat.openai.com/) 为我解答了诸多困惑
+[[BangumiExtLinker]](https://github.com/Rhilip/BangumiExtLinker) 提供 Bangumi 与 AniList 等跨站 ID 映射及中日文标题数据
+
+[[bangumi-data]](https://github.com/bangumi-data/bangumi-data) 提供番组多语言译名与站点映射补充
+
+[[Bangumi Link]](https://github.com/ekibot/bangumi-link) 提供条目关联图谱，用于查询关联动画
 
 ## 免责
 

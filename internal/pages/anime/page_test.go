@@ -13,7 +13,7 @@ import (
 func TestNativeWorkflow(t *testing.T) {
 	base := t.TempDir()
 	format := rename.Default
-	a := New(bangumi.NewClient(base), &format)
+	a := New(bangumi.NewClient(base, nil), &format)
 	tt := ui.NewTester(a.View, 1080, 640)
 	click := func(label string) {
 		t.Helper()

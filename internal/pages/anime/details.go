@@ -33,8 +33,13 @@ func (a *Page) details(c *ui.Context) {
 			}
 			links = it.Related
 		} else {
-			title = path
-			subtitle = "开始分析，或输入 Bangumi ID 手动识别"
+			if it.query != "" {
+				title = it.query
+				subtitle = fmt.Sprintf("语言：%s · 点击开始分析，或输入 Bangumi ID 手动识别", langLabel(it.lang))
+			} else {
+				title = path
+				subtitle = "开始分析，或输入 Bangumi ID 手动识别"
+			}
 		}
 		if it.status != "" {
 			subtitle = it.status

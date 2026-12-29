@@ -14,6 +14,15 @@ import (
 
 type item struct {
 	path, status string
+	query        string
+	prefix       string
+	suffix       string
+	lang         bangumi.Lang
+	cjkQueries   []string
+	candidates   []bangumi.Candidate
+	animInit     bool
+	prefixW      float32
+	suffixW      float32
 	bangumi.Anime
 	poster *ui.Bitmap
 }
@@ -26,6 +35,10 @@ type Page struct {
 	items          []*item
 	selected       *item
 	input, message string
+
+	editing   *item
+	editTitle string
+	editLang  bangumi.Lang
 
 	cancel      context.CancelFunc
 	total, done int
@@ -45,6 +58,7 @@ func (a *Page) View(c *ui.Context) {
 	a.details(c)
 	a.actions(c)
 	a.confirmView(c)
+	a.editView(c)
 }
 
 func (a *Page) Report(err error) {
@@ -55,4 +69,15 @@ func (a *Page) Report(err error) {
 
 func (a *Page) open(id int) {
 	a.Report(mygo.Shell.OpenExternal(fmt.Sprintf("https://bgm.tv/subject/%d", id)))
+}
+
+func langLabel(l bangumi.Lang) string {
+	switch l {
+	case bangumi.LangChinese:
+		return "Chinese"
+	case bangumi.LangJapanese:
+		return "Japanese"
+	default:
+		return "Latin"
+	}
 }

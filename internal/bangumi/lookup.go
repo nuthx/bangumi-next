@@ -5,68 +5,96 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"strconv"
 	"strings"
 )
 
-func (c Client) search(ctx context.Context, title string) (int, error) {
-	if title == "" {
-		return 0, fmt.Errorf("无法提取动画名")
-	}
-	body, _ := json.Marshal(map[string]any{"query": "query ($id: String) {Media (search: $id, type: ANIME) {title {native}}}", "variables": map[string]string{"id": title}})
+func (c Client) searchAniList(ctx context.Context, title string) ([]Candidate, error) {
+	body, _ := json.Marshal(map[string]any{
+		"query":     "query ($search: String) { Page(perPage: 10) { media(search: $search, type: ANIME) { id title { romaji english native } } } }",
+		"variables": map[string]string{"search": title},
+	})
 	var result struct {
 		Data struct {
-			Media struct{ Title struct{ Native string } }
+			Page struct {
+				Media []struct {
+					ID    int
+					Title struct {
+						Romaji  string
+						English string
+						Native  string
+					}
+				}
+			}
 		}
 	}
 	if err := c.request(ctx, "POST", "https://graphql.anilist.co", bytes.NewReader(body), &result); err != nil {
-		return 0, err
+		return nil, err
 	}
-	name := strings.TrimSpace(strings.NewReplacer("!", " ", "-", " ", "/", " ").Replace(tags.ReplaceAllString(result.Data.Media.Title.Native, "")))
-	if name == "" {
-		return 0, fmt.Errorf("AniList 未找到 %s", title)
+	media := result.Data.Page.Media
+	if len(media) == 0 {
+		return nil, fmt.Errorf("AniList 未找到 %s", title)
 	}
-	var matches struct{ List []struct{ ID int } }
-	if err := c.request(ctx, "POST", "https://api.bgm.tv/search/subject/"+url.PathEscape(name)+"?type=2&responseGroup=large&max_results=25", nil, &matches); err != nil {
-		return 0, err
+
+	store := c.store()
+	seen := make(map[int]struct{}, len(media))
+	var candidates []Candidate
+	for _, m := range media {
+		cand, ok := store.AniListToBangumi(m.ID)
+		if !ok {
+			continue
+		}
+		if _, dup := seen[cand.ID]; dup {
+			continue
+		}
+		seen[cand.ID] = struct{}{}
+		if cand.Title == "" {
+			cand.Title = firstNonEmpty(m.Title.Native, m.Title.Romaji, m.Title.English)
+		}
+		candidates = append(candidates, cand)
 	}
-	if len(matches.List) == 0 {
-		return 0, fmt.Errorf("Bangumi 未找到 %s", name)
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("未找到 %s 对应的 Bangumi ID", title)
 	}
-	return matches.List[0].ID, nil
+	return candidates, nil
 }
 
-func (c Client) related(ctx context.Context, id int) []Related {
-	const base = "https://cdn.jsdelivr.net/gh/ekibot/bangumi-link/"
-	var key int
-	if c.request(ctx, "GET", fmt.Sprintf("%snode/%d/%d", base, id/1000, id), nil, &key) != nil {
-		return nil
-	}
-	var group struct{ Node []Related }
-	if c.request(ctx, "GET", fmt.Sprintf("%smap/%d/%d.json", base, key/1000, key), nil, &group) != nil {
-		return nil
-	}
-	var items []Related
-	for _, r := range group.Node {
-		if r.Type == 2 && r.Platform != "WEB" {
-			if r.NameCN == "" {
-				r.NameCN = r.Name
-			}
-			items = append(items, r)
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
 		}
 	}
-	return items
+	return ""
 }
 
-func (c Client) Lookup(ctx context.Context, folder string, id int) (Anime, []byte, error) {
-	if id == 0 {
-		var err error
-		id, err = c.search(ctx, Title(folder))
-		if err != nil {
-			return Anime{}, nil, err
-		}
+func (c Client) ResolveCandidates(ctx context.Context, title string, lang Lang, extraCJK ...string) ([]Candidate, error) {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return nil, fmt.Errorf("无法提取动画名")
 	}
+	store := c.store()
+	if store == nil || !store.HasSearchData() {
+		return nil, fmt.Errorf("请先在「设置 → 模型」中下载所需数据")
+	}
+	switch lang {
+	case LangLatin:
+		return c.searchAniList(ctx, title)
+	case LangChinese, LangJapanese:
+		queries := make([]string, 0, 1+len(extraCJK))
+		queries = append(queries, title)
+		queries = append(queries, extraCJK...)
+		candidates := store.SearchLocalMulti(queries)
+		if len(candidates) == 0 {
+			return nil, fmt.Errorf("本地未匹配到 %s", title)
+		}
+		return candidates, nil
+	default:
+		return c.searchAniList(ctx, title)
+	}
+}
+
+func (c Client) FetchByID(ctx context.Context, id int) (Anime, []byte, error) {
 	var s struct {
 		Name, Platform, Date string
 		CN                   string `json:"name_cn"`
@@ -84,7 +112,16 @@ func (c Client) Lookup(ctx context.Context, folder string, id int) (Anime, []byt
 	if s.Name == "" {
 		return Anime{}, nil, fmt.Errorf("条目信息为空")
 	}
-	a := Anime{ID: id, JP: s.Name, CN: s.CN, Date: s.Date, Platform: s.Platform, Episodes: s.Eps, Score: s.Rating.Score, Week: "未知星期"}
+	a := Anime{
+		ID:       id,
+		JP:       s.Name,
+		CN:       s.CN,
+		Date:     s.Date,
+		Platform: s.Platform,
+		Episodes: s.Eps,
+		Score:    s.Rating.Score,
+		Week:     "未知星期",
+	}
 	if a.CN == "" {
 		a.CN = a.JP
 	}
@@ -100,7 +137,9 @@ func (c Client) Lookup(ctx context.Context, folder string, id int) (Anime, []byt
 			a.Week = v
 		}
 	}
-	a.Related = c.related(ctx, id)
+	if store := c.store(); store != nil {
+		a.Related = store.Related(id)
+	}
 	if len(a.Related) == 0 {
 		a.Related = []Related{{ID: id, NameCN: a.CN, Date: a.Date, Platform: a.Platform}}
 	}
@@ -112,4 +151,21 @@ func (c Client) Lookup(ctx context.Context, folder string, id int) (Anime, []byt
 		}
 	}
 	return a, c.poster(ctx, id, s.Images.Medium), nil
+}
+
+func (c Client) Lookup(ctx context.Context, title string, lang Lang, id int, extraCJK ...string) (Anime, []Candidate, []byte, error) {
+	var candidates []Candidate
+	if id == 0 {
+		var err error
+		candidates, err = c.ResolveCandidates(ctx, title, lang, extraCJK...)
+		if err != nil {
+			return Anime{}, nil, nil, err
+		}
+		id = candidates[0].ID
+	}
+	a, poster, err := c.FetchByID(ctx, id)
+	if err != nil {
+		return Anime{}, candidates, nil, err
+	}
+	return a, candidates, poster, nil
 }

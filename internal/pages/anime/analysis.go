@@ -3,7 +3,6 @@ package anime
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +21,10 @@ func (a *Page) manual() {
 
 func (a *Page) analyze(items []*item, id int) {
 	if a.cancel != nil || len(items) == 0 {
+		return
+	}
+	if !a.client.AnalysisReady() {
+		a.message = "请先在「设置 → 模型」中下载全部模型"
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -44,7 +47,7 @@ func (a *Page) analyze(items []*item, id int) {
 					return
 				}
 				a.Window.Update(func() { it.status = "正在查询…" })
-				result, data, err := a.client.Lookup(ctx, filepath.Base(it.path), id)
+				result, candidates, data, err := a.client.Lookup(ctx, it.query, it.lang, id, it.cjkQueries...)
 				var poster *ui.Bitmap
 				if len(data) > 0 {
 					poster, _ = ui.DecodeBitmapScaled(data, 600)
@@ -57,9 +60,15 @@ func (a *Page) analyze(items []*item, id int) {
 					it.status = ""
 					if err != nil {
 						it.status = err.Error()
+						if id == 0 {
+							it.candidates = candidates
+						}
 						return
 					}
 					it.Anime, it.poster = result, poster
+					if id == 0 {
+						it.candidates = candidates
+					}
 					if it == a.selected {
 						a.selectItem(it)
 					}

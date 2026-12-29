@@ -6,6 +6,14 @@ type Related struct {
 	Type                         int
 }
 
+type Candidate struct {
+	ID     int
+	Title  string
+	Date   string
+	Score  float64
+	Source string
+}
+
 type Anime struct {
 	ID                                       int
 	JP, CN, First, Platform, Date, End, Week string

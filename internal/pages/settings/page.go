@@ -2,6 +2,7 @@ package settings
 
 import (
 	"log"
+	"os"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -12,19 +13,38 @@ import (
 )
 
 type Page struct {
+	Window               *mygo.Window
 	config               *config.Settings
 	draft                config.Settings
 	path, cache, message string
 	tab                  int
 	logo                 *ui.Bitmap
+
+	manager           *bangumi.ModelManager
+	onReload          func()
+	models            map[string]*modelState
+	modelsAutoChecked bool
+	checkingAll       bool
+	modelMessage      string
 }
 
-func New(cfg *config.Settings, path, cache string) *Page {
+func New(cfg *config.Settings, path, cache string, manager *bangumi.ModelManager, onReload func()) *Page {
 	logo, err := ui.DecodeBitmap(assets.Icon)
 	if err != nil {
 		log.Fatal(err)
 	}
-	return &Page{config: cfg, draft: *cfg, path: path, cache: cache, logo: logo}
+	p := &Page{
+		config:   cfg,
+		draft:    *cfg,
+		path:     path,
+		cache:    cache,
+		logo:     logo,
+		manager:  manager,
+		onReload: onReload,
+		models:   make(map[string]*modelState, len(bangumi.ModelSpecs)),
+	}
+	p.refreshModels()
+	return p
 }
 
 func (a *Page) report(err error) {
@@ -65,18 +85,20 @@ func (a *Page) save() error {
 func (a *Page) View(c *ui.Context) {
 	p := components.Palette(c)
 	components.PageBlock(c, true).Grow(1).MinHeight(0).Children(func() {
-		components.SettingsNav(c, &a.tab, "动画命名", "通用", "关于")
+		components.SettingsNav(c, &a.tab, "动画命名", "模型", "通用", "关于")
 		components.SettingsContent(c, func() {
 			switch a.tab {
 			case 0:
 				a.viewAnime(c)
 			case 1:
-				a.viewGeneral(c)
+				a.viewModels(c)
 			case 2:
+				a.viewGeneral(c)
+			case 3:
 				a.viewAbout(c)
 			}
 		})
-		if a.tab != 2 {
+		if a.tab == 0 || a.tab == 2 {
 			ui.Row(c).
 				Padding(14, 24).
 				Gap(10).
@@ -100,6 +122,8 @@ func (a *Page) View(c *ui.Context) {
 						c.AddToast(ui.Toast{Title: "设置已保存", Type: "success"})
 					})
 				})
+		} else if a.tab == 1 {
+			a.viewModelsFooter(c)
 		}
 	})
 }
@@ -160,8 +184,9 @@ func (a *Page) viewGeneral(c *ui.Context) {
 	components.SettingsTitle(c, "缓存", false)
 
 	components.SettingsCard(c, func() {
-		components.SettingsItem(c, "海报缓存", a.cache, components.IconFolder, false, func() {
+		components.SettingsItem(c, "缓存目录", a.cache, components.IconFolder, false, func() {
 			components.Button(c, "打开目录").OnClick(func() {
+				_ = os.MkdirAll(a.cache, 0755)
 				a.report(mygo.Shell.OpenPath(a.cache))
 			})
 		})
