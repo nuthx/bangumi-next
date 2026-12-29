@@ -7,6 +7,10 @@ default:
 dev:
     go tool mygo dev
 
+# 生成 MyGo Fluent Icon 代码
+icons:
+    go tool iconify -input internal/fluent/icons.json -out internal/fluent/icons_gen.go
+
 # 运行所有测试
 test:
     go test ./...

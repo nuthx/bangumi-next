@@ -21,13 +21,13 @@ var navTransition = ui.ElementTransition{
 
 func (a *app) sidebar(c *ui.Context) {
 	ui.Column(c).Width(184).Padding(0, 0, 8, 0).Gap(4).Shrink(0).AlignItems(ui.Stretch).Children(func() {
-		a.nav(c, "动画命名", components.IconAnime, PageAnime)
+		a.nav(c, "动画命名", components.IconAnime, components.IconAnimeActive, PageAnime)
 		ui.Box(c).Grow(1)
-		a.nav(c, "设置", components.IconSettings, PageSettings)
+		a.nav(c, "设置", components.IconSettings, components.IconSettingsActive, PageSettings)
 	})
 }
 
-func (a *app) nav(c *ui.Context, title string, ico *ui.SVG, page PageID) {
+func (a *app) nav(c *ui.Context, title string, ico, activeIcon *ui.SVG, page PageID) {
 	p := components.Palette(c)
 	active := a.current == page
 
@@ -49,6 +49,7 @@ func (a *app) nav(c *ui.Context, title string, ico *ui.SVG, page PageID) {
 
 	pillTarget := float32(0)
 	if active {
+		ico = activeIcon
 		pillTarget = 16
 		if btn.Pressed() {
 			pillTarget = 12

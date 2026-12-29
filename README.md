@@ -72,11 +72,14 @@
 | --- | --- |
 | `just` | 列出命令 |
 | `just dev` | 启动开发窗口并监听源码变化 |
+| `just icons` | 从本地 Fluent 图标数据重新生成 MyGo 图标 |
 | `just test` | 运行测试 |
 | `just check` | 运行测试和 go vet |
 | `just build` | 打包当前平台，产物写入 dist/ |
 | `just build -skip-dmg` | 在 macOS 上仅生成应用包 |
 | `just build -platform windows/amd64,linux/amd64` | 交叉构建 Windows 和 Linux 版本 |
+
+界面图标由 [mygoicons](https://github.com/Cyenoch/mygoicons) 生成，工具版本由 `go.mod` 管理。新增图标时，从 [Iconify 的 Fluent 数据](https://github.com/iconify/icon-sets/blob/master/json/fluent.json) 复制所需的完整图标条目到 `internal/fluent/icons.json` 的 `icons` 对象，运行 `just icons`，再在 `internal/components/icons.go` 中引用生成的函数。源数据和生成的 `icons_gen.go` 一起提交。
 
 打包 macOS 应用需要在 macOS 上运行。手动触发 GitHub Actions 可生成各平台构建产物，推送版本标签还会创建草稿发布。
 
